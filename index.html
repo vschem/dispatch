@@ -63,7 +63,7 @@ tailwind.config = { theme: { extend: {
         <button type="submit" class="btn w-full bg-navy-700 text-white hover:bg-navy-800" :disabled="authBusy" x-text="authBusy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'"></button>
       </form><p class="text-xs text-slate-400 text-center mt-4">กรุณาเข้าสู่ระบบด้วยบัญชีที่ผู้ดูแลกำหนด</p>
       <details class="mt-4 text-xs text-slate-600 border-t border-slate-200 pt-3">
-        <summary class="cursor-pointer font-semibold">ตั้งค่า Google Sheet </summary>
+        <summary class="cursor-pointer font-semibold">ตั้งค่า Google Sheet (ซิงค์ข้อมูลเมื่อใช้นอก claude.ai)</summary>
         <p class="mt-2">วาง URL ของ Web app (ลงท้าย /exec) และรหัสลับ (TOKEN) ที่ตั้งใน Apps Script ทำครั้งเดียวต่อเครื่อง</p>
         <input class="field text-xs mt-2" x-model.trim="sheetUrl" placeholder="https://script.google.com/macros/s/.../exec">
         <input class="field text-xs mt-2" x-model.trim="sheetToken" placeholder="TOKEN">
@@ -898,6 +898,34 @@ tailwind.config = { theme: { extend: {
     </div>
 
     <div class="bg-white rounded-md border border-slate-200 p-4">
+      <h3 class="font-semibold text-navy-800 mb-1">KPI พนักงาน (ส่งไป KPI App)</h3>
+      <p class="text-xs text-slate-600 mb-3">รวมผลงานรายคนจากใบงาน (พนักงานขับรถและผู้ช่วย) ส่งไปยัง Google Sheet ของ KPI App ให้พนักงานล็อกอินดูด้วยรหัสพนักงาน ต้องมีรหัสพนักงานในตารางพนักงานด้านบน</p>
+      <div class="grid sm:grid-cols-2 gap-3 mb-3">
+        <div><label class="lbl">URL ของ KPI Sheet (Web app ลงท้าย /exec)</label><input class="field" x-model.trim="kpiCfg.url" placeholder="https://script.google.com/macros/s/.../exec"></div>
+        <div><label class="lbl">รหัสลับ (TOKEN)</label><input type="password" class="field" x-model="kpiCfg.token" autocomplete="off"></div>
+      </div>
+      <button class="btn bg-white border border-navy-700 text-navy-700 hover:bg-navy-50 mb-4" @click="saveKpiCfg()">บันทึกการเชื่อมต่อ</button>
+      <h4 class="font-semibold text-navy-800 text-sm mb-2">เป้าหมาย KPI ต่อเดือน (ใส่ 0 ถ้าไม่ต้องการตั้งเป้า)</h4>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+        <div><label class="lbl">จำนวนเที่ยว</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.trips"></div>
+        <div><label class="lbl">จำนวนจุดส่ง</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.drops"></div>
+        <div><label class="lbl">น้ำหนัก (ตัน)</label><input type="number" min="0" step="any" class="field" x-model.number="master.kpiTargets.tons"></div>
+        <div><label class="lbl">ใบงานปิดงานแล้ว (%)</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.done"></div>
+        <div><label class="lbl">ระยะทาง (กม.)</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.km"></div>
+        <div><label class="lbl">อัตราสิ้นเปลือง (กม./ลิตร)</label><input type="number" min="0" step="any" class="field" x-model.number="master.kpiTargets.kmPerL"></div>
+        <div><label class="lbl">บรรทุกเฉลี่ยต่อเที่ยว (%)</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.load"></div>
+        <div><label class="lbl">เช็คลิสต์ครบ (%)</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.chk"></div>
+      </div>
+      <div class="grid sm:grid-cols-3 gap-3 items-end">
+        <div><label class="lbl">ใบงานที่นับ</label><select class="field" x-model="kpiMode"><option value="closed">เฉพาะจบงาน/ตรวจสอบแล้ว</option><option value="all">ทุกใบงาน</option></select></div>
+        <div><label class="lbl">ช่วงข้อมูลที่ส่ง</label><select class="field" x-model="kpiRange"><option value="62">62 วันล่าสุด</option><option value="186">186 วันล่าสุด</option><option value="all">ทั้งหมด</option></select></div>
+        <button class="btn bg-navy-700 text-white hover:bg-navy-800" :disabled="kpiBusy" @click="pushKpi()" x-text="kpiBusy ? 'กำลังส่ง...' : 'ส่งข้อมูลไป KPI App'"></button>
+      </div>
+      <p class="text-sm mt-3 font-semibold" :class="kpiOk ? 'text-green-700' : 'text-red-600'" x-show="kpiMsg" x-text="kpiMsg"></p>
+      <p class="text-xs text-slate-500 mt-2" x-text="'พนักงานที่มีรหัสในตาราง ' + kpiEmpCount + ' คน · ข้อมูลช่วงที่เลือกจะถูกแทนที่ทั้งหมดในชีต ส่วนช่วงที่เก่ากว่าไม่ถูกแตะ'"></p>
+    </div>
+
+    <div class="bg-white rounded-md border border-slate-200 p-4">
       <h3 class="font-semibold text-navy-800 mb-1">สำรองข้อมูล</h3>
       <p class="text-xs text-slate-600 mb-3">ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น ส่งออกเป็นไฟล์ JSON เพื่อสำรองหรือย้ายไปเครื่องอื่นได้</p>
       <div class="flex flex-wrap items-center gap-2">
@@ -993,6 +1021,7 @@ function dispatchApp() {
     dlg: { open: false, msg: '', fn: null },
     tab: 'dispatch', jobId: null, selVehicle: null, justSaved: null, savedErr: false,
     newGroup: '', logo: LOGO,
+    kpiCfg: { url: '', token: '' }, kpiMode: 'closed', kpiRange: '62', kpiMsg: '', kpiOk: true, kpiBusy: false,
     dashGroup: 'own', ex: { range: '30', status: 'all', group: 'own' }, heroLabels: ['น้ำหนักที่ขนส่ง', 'ต้นทุนขนส่งรวม', 'อัตราการใช้รถ', 'บรรทุกเฉลี่ยต่อเที่ยว (เทียบ Max load)'],
     dt: { from: today().slice(0, 8) + '01', to: today(), group: '' }, newHoliday: { date: '', name: '' }, holYear: String(new Date().getFullYear()), dtOpen: '',
     get tabs() { return [{ id: 'dispatch', label: 'ใบงาน' }, { id: 'drivers', label: 'รถ / ทะเบียน' }, { id: 'rentals', label: 'รถเช่า' }, { id: 'exec', label: 'Dashboard ผู้บริหาร' }].concat((this.master.groups || []).map(g => ({ id: g.id, label: g.name })), [{ id: 'dashboard', label: 'Dashboard' }, { id: 'admin', label: 'Admin' }]); },
@@ -1033,6 +1062,7 @@ function dispatchApp() {
       this.authSession = localStorage.getItem('vschem-auth-session') || '';
       this.restoreAuth();
       this.initSync();
+      this.loadKpiCfg();
       if ('serviceWorker' in navigator && /^https?:/.test(location.protocol)) { navigator.serviceWorker.register('sw.js').catch(() => {}); }
     },
     // ---- ซิงค์กับฐานข้อมูล (ทำงานในเครื่องก่อน แล้วซิงค์เมื่อออนไลน์) ----
@@ -1643,6 +1673,50 @@ function dispatchApp() {
       e.costParts.forEach(r => rows.push(['ต้นทุนแยกประเภท (บาท)', r.label, r.value, r.pct + '%']));
       await this.saveFile('executive-summary_' + this.groupName(this.exG) + '_' + e.from + '_' + e.to + '.csv', new Blob([this.csvText(rows)], { type: 'text/csv;charset=utf-8' }));
     },
+    // ---- ส่งข้อมูล KPI ไป KPI App (Google Sheet ใหม่) ----
+    loadKpiCfg() { try { const c = JSON.parse(localStorage.getItem('vschem-kpi-config') || 'null'); if (c) this.kpiCfg = { url: c.url || '', token: c.token || '' }; } catch (e) {} },
+    saveKpiCfg() {
+      const url = String(this.kpiCfg.url || '').trim(), token = String(this.kpiCfg.token || '').trim();
+      if (!/^https:\/\/script\.google\.com\/macros\/s\/[^\/]+\/exec$/.test(url)) return this.kpiNote(false, 'URL ต้องเป็นลิงก์ Web app ที่ลงท้าย /exec');
+      if (!token) return this.kpiNote(false, 'กรุณากรอกรหัสลับ (TOKEN)');
+      this.kpiCfg = { url, token }; try { localStorage.setItem('vschem-kpi-config', JSON.stringify(this.kpiCfg)); } catch (e) {}
+      this.kpiNote(true, 'บันทึกการเชื่อมต่อ KPI Sheet แล้ว');
+    },
+    kpiNote(ok, m) { this.kpiOk = ok; this.kpiMsg = m; },
+    empByName(name) { const k = normName(name); return k ? this.master.employees.find(e => normName(e.name) === k) : null; },
+    get kpiEmpCount() { return this.master.employees.filter(e => e.empId && String(e.empId).trim() && e.active !== false).length; },
+    kpiBuild() {
+      const from = this.kpiRange === 'all' ? '0000-00-00' : this.dayOffset(Number(this.kpiRange) - 1), map = new Map(), skipped = new Set(), r2 = x => Math.round(x * 100) / 100;
+      this.allDocs.forEach(d => {
+        if (!this.hasData(d) || !d.date || d.date < from) return;
+        const closed = d.status === 'done' || d.status === 'verified';
+        if (this.kpiMode === 'closed' && !closed) return;
+        const st = this.docStats(d), tl = this.tripLoads(d), pcts = tl.map(x => x.pct).filter(x => x !== null);
+        const trips = Number(d.tripCount) || tl.length, nights = Number(d.overnightCount) || 0, chk = d.check || {}, chkOk = Object.keys(chk).length > 0 && Object.values(chk).every(Boolean);
+        [{ name: d.driver, driver: true }].concat(this.crewOf(d).map(n => ({ name: n, driver: false }))).filter(p => p.name && String(p.name).trim()).forEach(p => {
+          const e = this.empByName(p.name); if (!e || !String(e.empId || '').trim()) { skipped.add(String(p.name).trim()); return; }
+          const k = d.date + '|' + e.empId, r = map.get(k) || { date: d.date, empId: String(e.empId).trim(), name: e.name, jobs: 0, driverJobs: 0, trips: 0, nights: 0, drops: 0, kg: 0, km: 0, fuelL: 0, fuelB: 0, loadSum: 0, loadN: 0, chkOk: 0, done: 0 };
+          r.jobs++; r.trips += trips; r.nights += nights; r.drops += st.stops; r.kg += st.kg; if (closed) r.done++;
+          if (p.driver) { r.driverJobs++; r.km += st.dist; r.fuelL += Number(d.fuelLiters) || 0; r.fuelB += Number(d.fuelBaht) || 0; pcts.forEach(x => { r.loadSum += x; r.loadN++; }); if (chkOk) r.chkOk++; }
+          map.set(k, r);
+        });
+      });
+      const daily = [...map.values()].map(r => { ['kg', 'km', 'fuelL', 'fuelB', 'loadSum'].forEach(f => { r[f] = r2(r[f]); }); return r; });
+      const employees = this.master.employees.filter(e => e.empId && String(e.empId).trim() && e.name).map(e => ({ empId: String(e.empId).trim(), name: e.name, role: e.role || 'both', active: e.active !== false, startDate: e.startDate || '' }));
+      return { employees, daily, from, to: '9999-99-99', skipped: [...skipped], config: { targets: this.master.kpiTargets, updatedAt: new Date().toISOString() } };
+    },
+    async pushKpi() {
+      if (this.kpiBusy) return;
+      const { url, token } = this.kpiCfg; if (!url || !token) return this.kpiNote(false, 'กรุณาบันทึกการเชื่อมต่อ KPI Sheet (URL และ TOKEN) ก่อน');
+      this.kpiBusy = true; this.kpiNote(true, 'กำลังส่งข้อมูล...');
+      try {
+        const b = this.kpiBuild();
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, employees: b.employees, daily: b.daily, from: b.from, to: b.to, config: b.config }) });
+        const j = await r.json(); if (!j.ok) throw new Error(j.error || 'ส่งข้อมูลไม่สำเร็จ');
+        this.kpiNote(true, 'ส่งแล้ว: พนักงาน ' + b.employees.length + ' คน, ข้อมูลรายวัน ' + b.daily.length + ' แถว' + (b.skipped.length ? ' · ไม่ได้ส่งชื่อที่ไม่พบรหัสพนักงานในตาราง: ' + b.skipped.join(', ') : ''));
+      } catch (e) { this.kpiNote(false, 'ส่งไม่สำเร็จ: ' + (e.message === 'Failed to fetch' ? 'เชื่อมต่อไม่ได้ ตรวจสอบ URL/อินเทอร์เน็ต' : e.message)); }
+      finally { this.kpiBusy = false; }
+    },
     get isAdmin() { return !!(this.authUser && this.authUser.role === 'admin'); },
     isRentalDoc(d) { return this.fleetOf(d.vehicle) !== 'own'; },
     maxLoadOf(plate) { const v = this.master.vehicles.find(x => this.normPlate(x.plate) === this.normPlate(plate) && this.normPlate(plate)); return v ? Number(v.maxLoad) || 0 : 0; },
@@ -1840,6 +1914,7 @@ function dispatchApp() {
       });
     },
     ensureMaster() {
+      if (!this.master.kpiTargets) this.master.kpiTargets = { trips: 20, drops: 50, tons: 120, done: 100, km: 0, kmPerL: 5, load: 85, chk: 100 };
       if (!this.master.groups) this.master.groups = [];
       if (!this.master.holidays) this.master.holidays = [];
       (this.master.vehicles || []).forEach(v => { if (!v.type) v.type = 'own'; });
