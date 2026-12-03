@@ -63,7 +63,7 @@ tailwind.config = { theme: { extend: {
         <button type="submit" class="btn w-full bg-navy-700 text-white hover:bg-navy-800" :disabled="authBusy" x-text="authBusy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'"></button>
       </form><p class="text-xs text-slate-400 text-center mt-4">กรุณาเข้าสู่ระบบด้วยบัญชีที่ผู้ดูแลกำหนด</p>
       <details class="mt-4 text-xs text-slate-600 border-t border-slate-200 pt-3">
-        <summary class="cursor-pointer font-semibold">ตั้งค่า Google Sheet </summary>
+        <summary class="cursor-pointer font-semibold">ตั้งค่า Google Sheet (ซิงค์ข้อมูลเมื่อใช้นอก claude.ai)</summary>
         <p class="mt-2">วาง URL ของ Web app (ลงท้าย /exec) และรหัสลับ (TOKEN) ที่ตั้งใน Apps Script ทำครั้งเดียวต่อเครื่อง</p>
         <input class="field text-xs mt-2" x-model.trim="sheetUrl" placeholder="https://script.google.com/macros/s/.../exec">
         <input class="field text-xs mt-2" x-model.trim="sheetToken" placeholder="TOKEN">
@@ -905,16 +905,60 @@ tailwind.config = { theme: { extend: {
         <div><label class="lbl">รหัสลับ (TOKEN)</label><input type="password" class="field" x-model="kpiCfg.token" autocomplete="off"></div>
       </div>
       <button class="btn bg-white border border-navy-700 text-navy-700 hover:bg-navy-50 mb-4" @click="saveKpiCfg()">บันทึกการเชื่อมต่อ</button>
-      <h4 class="font-semibold text-navy-800 text-sm mb-2">เป้าหมาย KPI ต่อเดือน (ใส่ 0 ถ้าไม่ต้องการตั้งเป้า)</h4>
-      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
-        <div><label class="lbl">จำนวนเที่ยว</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.trips"></div>
-        <div><label class="lbl">จำนวนจุดส่ง</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.drops"></div>
-        <div><label class="lbl">น้ำหนัก (ตัน)</label><input type="number" min="0" step="any" class="field" x-model.number="master.kpiTargets.tons"></div>
-        <div><label class="lbl">ใบงานปิดงานแล้ว (%)</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.done"></div>
-        <div><label class="lbl">ระยะทาง (กม.)</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.km"></div>
-        <div><label class="lbl">อัตราสิ้นเปลือง (กม./ลิตร)</label><input type="number" min="0" step="any" class="field" x-model.number="master.kpiTargets.kmPerL"></div>
-        <div><label class="lbl">บรรทุกเฉลี่ยต่อเที่ยว (%)</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.load"></div>
-        <div><label class="lbl">เช็คลิสต์ครบ (%)</label><input type="number" min="0" class="field" x-model.number="master.kpiTargets.chk"></div>
+      <h4 class="font-semibold text-navy-800 text-sm mb-1">หัวข้อ KPI มาตรฐานและเป้าหมายต่อเดือน</h4>
+      <p class="text-xs text-slate-600 mb-2">ติ๊กเพื่อแสดงหัวข้อใน KPI App ใส่เป้าหมาย 0 ถ้าไม่ต้องการตั้งเป้า (หัวข้อนั้นไม่นับในคะแนนรวม)</p>
+      <div class="overflow-x-auto mb-4">
+        <table class="tbl w-full text-sm border-collapse min-w-[480px]">
+          <thead class="bg-navy-50 text-navy-800"><tr><th>แสดง</th><th>หัวข้อ</th><th>ใช้กับ</th><th>เป้าหมาย / เดือน</th><th>หน่วย</th></tr></thead>
+          <tbody><template x-for="m in kpiStd" :key="m.key"><tr>
+            <td class="text-center"><input type="checkbox" class="h-4 w-4" :checked="!master.kpiOff[m.key]" @change="master.kpiOff[m.key] = !$event.target.checked" :aria-label="'แสดง ' + m.label"></td>
+            <td class="px-2" x-text="m.label"></td><td class="px-2 whitespace-nowrap" x-text="m.who === 'driver' ? 'พนักงานขับรถ' : 'ทุกคน'"></td>
+            <td style="min-width:7rem"><input type="number" min="0" step="any" class="field" x-model.number="master.kpiTargets[m.key]" :aria-label="'เป้าหมาย ' + m.label"></td><td class="px-2" x-text="m.unit"></td>
+          </tr></template></tbody>
+        </table>
+      </div>
+
+      <h4 class="font-semibold text-navy-800 text-sm mb-1">หัวข้อ KPI เพิ่มเติม (Admin กำหนดเอง)</h4>
+      <p class="text-xs text-slate-600 mb-2">เพิ่มหัวข้อและเป้าหมายได้เอง แหล่งข้อมูลเลือกได้ว่า "กรอกเอง" (Admin ประเมินและกรอกผลรายเดือนด้านล่าง) หรือดึงจากใบงานอัตโนมัติ ทิศทาง "ยิ่งน้อยยิ่งดี" ใช้กับหัวข้อประเภทค่าใช้จ่ายหรือจำนวนข้อร้องเรียน</p>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-2">
+        <div class="col-span-2"><label class="lbl">ชื่อหัวข้อ</label><input class="field" x-model="newKpi.name" placeholder="เช่น คะแนนความปลอดภัย" @keydown.enter="addKpiItem()"></div>
+        <div><label class="lbl">หน่วย</label><input class="field" x-model="newKpi.unit" placeholder="เช่น คะแนน, ครั้ง, บาท"></div>
+        <div><label class="lbl">เป้าหมาย / เดือน</label><input type="number" min="0" step="any" class="field" x-model.number="newKpi.target"></div>
+        <div><label class="lbl">ทิศทาง</label><select class="field" x-model="newKpi.dir"><option value="higher">ยิ่งมากยิ่งดี</option><option value="lower">ยิ่งน้อยยิ่งดี</option></select></div>
+        <div><label class="lbl">ใช้กับ</label><select class="field" x-model="newKpi.who"><option value="all">ทุกคน</option><option value="driver">พนักงานขับรถ</option><option value="crew">ผู้ช่วย</option></select></div>
+        <div><label class="lbl">แหล่งข้อมูล</label><select class="field" x-model="newKpi.source"><option value="manual">กรอกเอง (Admin)</option><option value="jobs">จำนวนใบงาน</option><option value="nights">จำนวนคืนค้างคืน</option><option value="fuelB">ค่าน้ำมัน (บาท)</option></select></div>
+        <div><label class="lbl">ทศนิยม</label><select class="field" x-model.number="newKpi.dec"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></div>
+      </div>
+      <button class="btn bg-navy-700 text-white hover:bg-navy-800 mb-3" @click="addKpiItem()">+ เพิ่มหัวข้อ KPI</button>
+      <div class="overflow-x-auto mb-4" x-show="master.kpiItems.length">
+        <table class="tbl w-full text-sm border-collapse min-w-[760px]">
+          <thead class="bg-navy-50 text-navy-800"><tr><th>ชื่อหัวข้อ</th><th>หน่วย</th><th>เป้าหมาย</th><th>ทิศทาง</th><th>ใช้กับ</th><th>แหล่งข้อมูล</th><th>ทศนิยม</th><th></th></tr></thead>
+          <tbody><template x-for="it in master.kpiItems" :key="it.id"><tr>
+            <td style="min-width:10rem"><input class="field" x-model="it.name" aria-label="ชื่อหัวข้อ"></td>
+            <td style="min-width:5rem"><input class="field" x-model="it.unit" aria-label="หน่วย"></td>
+            <td style="min-width:6rem"><input type="number" min="0" step="any" class="field" x-model.number="it.target" aria-label="เป้าหมาย"></td>
+            <td><select class="field" x-model="it.dir"><option value="higher">ยิ่งมากยิ่งดี</option><option value="lower">ยิ่งน้อยยิ่งดี</option></select></td>
+            <td><select class="field" x-model="it.who"><option value="all">ทุกคน</option><option value="driver">พนักงานขับรถ</option><option value="crew">ผู้ช่วย</option></select></td>
+            <td><select class="field" x-model="it.source"><option value="manual">กรอกเอง</option><option value="jobs">จำนวนใบงาน</option><option value="nights">คืนค้างคืน</option><option value="fuelB">ค่าน้ำมัน (บาท)</option></select></td>
+            <td><select class="field" x-model.number="it.dec"><option value="0">0</option><option value="1">1</option><option value="2">2</option></select></td>
+            <td class="text-center"><button class="text-red-600 text-xs underline" @click="removeKpiItem(it)">ลบ</button></td>
+          </tr></template></tbody>
+        </table>
+      </div>
+
+      <div x-show="kpiManualItems.length" class="mb-4 rounded-md border-2 p-3" style="border-color:#f4c425;background:#fff8dc">
+        <h4 class="font-semibold text-navy-800 text-sm mb-1">กรอกผล KPI ที่ Admin ประเมินเอง (รายเดือน)</h4>
+        <div class="mb-2"><label class="lbl">เดือน</label><input type="month" class="field w-48" x-model="kpiMonth"></div>
+        <div class="overflow-x-auto max-h-80 overflow-y-auto">
+          <table class="tbl w-full text-sm border-collapse bg-white" style="min-width:420px">
+            <thead class="bg-navy-50 text-navy-800"><tr><th>พนักงาน</th><template x-for="it in kpiManualItems" :key="it.id"><th x-text="it.name + (it.unit ? ' (' + it.unit + ')' : '')"></th></template></tr></thead>
+            <tbody><template x-for="e in kpiPinEmps" :key="e.id"><tr>
+              <td class="px-2 whitespace-nowrap" x-text="e.name + ' (' + e.empId + ')'"></td>
+              <template x-for="it in kpiManualItems" :key="it.id"><td style="min-width:7rem"><input type="number" step="any" class="field" :value="manualGet(kpiMonth, String(e.empId).trim(), it.id)" @input="manualSet(kpiMonth, String(e.empId).trim(), it.id, $event.target.valueAsNumber)" :aria-label="it.name + ' ' + e.name"></td></template>
+            </tr></template></tbody>
+          </table>
+        </div>
+        <p class="text-xs text-slate-600 mt-2">ปล่อยช่องว่างถ้ายังไม่ประเมิน พนักงานจะไม่เห็นหัวข้อนั้นในเดือนนั้น กด "ส่งข้อมูลไป KPI App" หลังกรอกเสร็จ</p>
       </div>
       <div class="grid sm:grid-cols-3 gap-3 items-end">
         <div><label class="lbl">ใบงานที่นับ</label><select class="field" x-model="kpiMode"><option value="closed">เฉพาะจบงาน/ตรวจสอบแล้ว</option><option value="all">ทุกใบงาน</option></select></div>
@@ -923,6 +967,30 @@ tailwind.config = { theme: { extend: {
       </div>
       <p class="text-sm mt-3 font-semibold" :class="kpiOk ? 'text-green-700' : 'text-red-600'" x-show="kpiMsg" x-text="kpiMsg"></p>
       <p class="text-xs text-slate-500 mt-2" x-text="'พนักงานที่มีรหัสในตาราง ' + kpiEmpCount + ' คน · ข้อมูลช่วงที่เลือกจะถูกแทนที่ทั้งหมดในชีต ส่วนช่วงที่เก่ากว่าไม่ถูกแตะ'"></p>
+      <div class="mt-5 border-t border-slate-200 pt-4">
+        <h4 class="font-semibold text-navy-800 text-sm mb-1">PIN ของพนักงาน (ใช้ล็อกอิน KPI App คู่กับรหัสพนักงาน)</h4>
+        <p class="text-xs text-slate-600 mb-3">กด "ส่งข้อมูลไป KPI App" ก่อนอย่างน้อยหนึ่งครั้ง แล้วสร้าง PIN เริ่มต้น 6 หลัก แจ้งให้พนักงานแต่ละคน พนักงานต้องตั้ง PIN ส่วนตัวใหม่ตอนเข้าสู่ระบบครั้งแรก ระบบเก็บเฉพาะค่าแฮชของ PIN ผู้ดูแลก็ดู PIN ที่พนักงานตั้งเองไม่ได้ ถ้าพนักงานลืม PIN ให้กด "สร้าง/รีเซ็ต PIN" ใหม่</p>
+        <div class="flex flex-wrap gap-2 mb-3">
+          <button class="btn bg-white border border-navy-700 text-navy-700 hover:bg-navy-50" :disabled="kpiBusy" @click="kpiPinStatus()">ตรวจสถานะ PIN</button>
+          <button class="btn bg-navy-700 text-white hover:bg-navy-800" :disabled="kpiBusy" @click="kpiGenMissing()">สร้าง PIN ให้ทุกคนที่ยังไม่มี</button>
+          <button class="btn bg-white border border-slate-300 text-slate-700 hover:bg-slate-50" x-show="Object.keys(kpiPins).length" @click="kpiExportPins()">ดาวน์โหลดรายการ PIN (CSV)</button>
+        </div>
+        <p class="text-sm mb-2 font-semibold" :class="kpiOk ? 'text-green-700' : 'text-red-600'" x-show="kpiMsg" x-text="kpiMsg"></p>
+        <div class="overflow-x-auto max-h-72 overflow-y-auto">
+          <table class="tbl w-full text-sm border-collapse min-w-[520px]">
+            <thead class="bg-navy-50 text-navy-800"><tr><th>รหัส</th><th>ชื่อ</th><th>สถานะ PIN</th><th></th></tr></thead>
+            <tbody>
+              <template x-for="e in kpiPinEmps" :key="e.id">
+                <tr>
+                  <td class="px-2 whitespace-nowrap" x-text="e.empId"></td><td class="px-2" x-text="e.name"></td>
+                  <td class="px-2"><span x-show="kpiPins[String(e.empId).trim()]" class="font-bold text-red-600" x-text="'PIN ใหม่: ' + kpiPins[String(e.empId).trim()]"></span><span x-show="!kpiPins[String(e.empId).trim()]" class="text-slate-600" x-text="kpiPinSet.includes(String(e.empId).trim()) ? 'ตั้งแล้ว' : 'ยังไม่ทราบ/ยังไม่มี'"></span></td>
+                  <td class="px-2 text-center"><button class="text-navy-700 text-xs underline" :disabled="kpiBusy" @click="kpiResetPin(e)">สร้าง/รีเซ็ต PIN</button></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
     </div>
 
     <div class="bg-white rounded-md border border-slate-200 p-4">
@@ -1021,7 +1089,7 @@ function dispatchApp() {
     dlg: { open: false, msg: '', fn: null },
     tab: 'dispatch', jobId: null, selVehicle: null, justSaved: null, savedErr: false,
     newGroup: '', logo: LOGO,
-    kpiCfg: { url: '', token: '' }, kpiMode: 'closed', kpiRange: '62', kpiMsg: '', kpiOk: true, kpiBusy: false,
+    kpiCfg: { url: '', token: '' }, newKpi: { name: '', unit: '', target: null, dir: 'higher', who: 'all', source: 'manual', dec: 0 }, kpiMonth: today().slice(0, 7), kpiPins: {}, kpiPinSet: [], kpiMode: 'closed', kpiRange: '62', kpiMsg: '', kpiOk: true, kpiBusy: false,
     dashGroup: 'own', ex: { range: '30', status: 'all', group: 'own' }, heroLabels: ['น้ำหนักที่ขนส่ง', 'ต้นทุนขนส่งรวม', 'อัตราการใช้รถ', 'บรรทุกเฉลี่ยต่อเที่ยว (เทียบ Max load)'],
     dt: { from: today().slice(0, 8) + '01', to: today(), group: '' }, newHoliday: { date: '', name: '' }, holYear: String(new Date().getFullYear()), dtOpen: '',
     get tabs() { return [{ id: 'dispatch', label: 'ใบงาน' }, { id: 'drivers', label: 'รถ / ทะเบียน' }, { id: 'rentals', label: 'รถเช่า' }, { id: 'exec', label: 'Dashboard ผู้บริหาร' }].concat((this.master.groups || []).map(g => ({ id: g.id, label: g.name })), [{ id: 'dashboard', label: 'Dashboard' }, { id: 'admin', label: 'Admin' }]); },
@@ -1682,6 +1750,29 @@ function dispatchApp() {
       this.kpiCfg = { url, token }; try { localStorage.setItem('vschem-kpi-config', JSON.stringify(this.kpiCfg)); } catch (e) {}
       this.kpiNote(true, 'บันทึกการเชื่อมต่อ KPI Sheet แล้ว');
     },
+    get kpiStd() { return [{ key: 'trips', label: 'จำนวนเที่ยว', unit: 'เที่ยว', who: 'all' }, { key: 'drops', label: 'จำนวนจุดส่ง', unit: 'จุด', who: 'all' }, { key: 'tons', label: 'น้ำหนักที่ขนส่ง', unit: 'ตัน', who: 'all' }, { key: 'done', label: 'ใบงานที่ปิดงานแล้ว', unit: '%', who: 'all' },
+      { key: 'km', label: 'ระยะทางขับรถ', unit: 'กม.', who: 'driver' }, { key: 'kmPerL', label: 'อัตราสิ้นเปลือง', unit: 'กม./ลิตร', who: 'driver' }, { key: 'load', label: 'บรรทุกเฉลี่ยต่อเที่ยว (เทียบ Max load)', unit: '%', who: 'driver' }, { key: 'chk', label: 'เช็คลิสต์ก่อนออกเดินทางครบถ้วน', unit: '%', who: 'driver' }]; },
+    get kpiManualItems() { return (this.master.kpiItems || []).filter(i => i.source === 'manual'); },
+    addKpiItem() {
+      const n = this.newKpi, name = String(n.name || '').trim();
+      if (!name) return this.kpiNote(false, 'กรุณากรอกชื่อหัวข้อ KPI');
+      if ((this.master.kpiItems || []).some(i => i.name.trim() === name)) return this.kpiNote(false, 'มีหัวข้อชื่อ "' + name + '" อยู่แล้ว');
+      this.master.kpiItems.push({ id: 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), name, unit: String(n.unit || '').trim(), target: Number(n.target) || 0, dir: n.dir === 'lower' ? 'lower' : 'higher', who: n.who || 'all', source: n.source || 'manual', dec: Number(n.dec) || 0 });
+      this.newKpi = { name: '', unit: '', target: null, dir: 'higher', who: 'all', source: 'manual', dec: 0 };
+      this.kpiNote(true, 'เพิ่มหัวข้อ KPI แล้ว: ' + name + ' กด "ส่งข้อมูลไป KPI App" เพื่อให้พนักงานเห็น');
+    },
+    removeKpiItem(it) {
+      this.ask('ลบหัวข้อ KPI "' + it.name + '" รวมผลที่กรอกไว้ทั้งหมด?', () => {
+        this.master.kpiItems = this.master.kpiItems.filter(x => x.id !== it.id);
+        Object.keys(this.master.kpiManual).forEach(mo => Object.keys(this.master.kpiManual[mo] || {}).forEach(emp => { if (this.master.kpiManual[mo][emp]) delete this.master.kpiManual[mo][emp][it.id]; }));
+        this.kpiNote(true, 'ลบหัวข้อแล้ว');
+      });
+    },
+    manualGet(month, empId, itemId) { const v = (((this.master.kpiManual || {})[month] || {})[empId] || {})[itemId]; return v === undefined || v === null ? '' : v; },
+    manualSet(month, empId, itemId, v) {
+      const km = this.master.kpiManual; km[month] = km[month] || {}; const mm = km[month]; mm[empId] = mm[empId] || {}; const em = mm[empId];
+      if (typeof v === 'number' && isFinite(v)) em[itemId] = v; else delete em[itemId];
+    },
     kpiNote(ok, m) { this.kpiOk = ok; this.kpiMsg = m; },
     empByName(name) { const k = normName(name); return k ? this.master.employees.find(e => normName(e.name) === k) : null; },
     get kpiEmpCount() { return this.master.employees.filter(e => e.empId && String(e.empId).trim() && e.active !== false).length; },
@@ -1703,7 +1794,10 @@ function dispatchApp() {
       });
       const daily = [...map.values()].map(r => { ['kg', 'km', 'fuelL', 'fuelB', 'loadSum'].forEach(f => { r[f] = r2(r[f]); }); return r; });
       const employees = this.master.employees.filter(e => e.empId && String(e.empId).trim() && e.name).map(e => ({ empId: String(e.empId).trim(), name: e.name, role: e.role || 'both', active: e.active !== false, startDate: e.startDate || '' }));
-      return { employees, daily, from, to: '9999-99-99', skipped: [...skipped], config: { targets: this.master.kpiTargets, updatedAt: new Date().toISOString() } };
+      const items = (this.master.kpiItems || []).map(i => ({ id: i.id, name: i.name, unit: i.unit || '', target: Number(i.target) || 0, dir: i.dir, who: i.who, source: i.source, dec: Number(i.dec) || 0 }));
+      const manual = [], km = this.master.kpiManual || {};
+      Object.keys(km).forEach(mo => Object.keys(km[mo] || {}).forEach(emp => Object.keys(km[mo][emp] || {}).forEach(id => { const v = km[mo][emp][id]; if (typeof v === 'number' && isFinite(v) && items.some(i => i.id === id)) manual.push({ month: mo, empId: String(emp), itemId: id, value: v }); })));
+      return { employees, daily, from, to: '9999-99-99', skipped: [...skipped], manual, manualMonths: Object.keys(km), config: { targets: this.master.kpiTargets, items, off: this.master.kpiOff || {}, updatedAt: new Date().toISOString() } };
     },
     async pushKpi() {
       if (this.kpiBusy) return;
@@ -1711,11 +1805,49 @@ function dispatchApp() {
       this.kpiBusy = true; this.kpiNote(true, 'กำลังส่งข้อมูล...');
       try {
         const b = this.kpiBuild();
-        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, employees: b.employees, daily: b.daily, from: b.from, to: b.to, config: b.config }) });
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, employees: b.employees, daily: b.daily, from: b.from, to: b.to, config: b.config, manual: b.manual, manualMonths: b.manualMonths }) });
         const j = await r.json(); if (!j.ok) throw new Error(j.error || 'ส่งข้อมูลไม่สำเร็จ');
-        this.kpiNote(true, 'ส่งแล้ว: พนักงาน ' + b.employees.length + ' คน, ข้อมูลรายวัน ' + b.daily.length + ' แถว' + (b.skipped.length ? ' · ไม่ได้ส่งชื่อที่ไม่พบรหัสพนักงานในตาราง: ' + b.skipped.join(', ') : ''));
+        this.kpiNote(true, 'ส่งแล้ว: พนักงาน ' + b.employees.length + ' คน, ข้อมูลรายวัน ' + b.daily.length + ' แถว' + (b.manual.length ? ', ผลที่กรอกเอง ' + b.manual.length + ' ค่า' : '') + (b.skipped.length ? ' · ไม่ได้ส่งชื่อที่ไม่พบรหัสพนักงานในตาราง: ' + b.skipped.join(', ') : ''));
       } catch (e) { this.kpiNote(false, 'ส่งไม่สำเร็จ: ' + (e.message === 'Failed to fetch' ? 'เชื่อมต่อไม่ได้ ตรวจสอบ URL/อินเทอร์เน็ต' : e.message)); }
       finally { this.kpiBusy = false; }
+    },
+    // ---- PIN ของพนักงานสำหรับ KPI App ----
+    async kpiPost(body) {
+      const { url, token } = this.kpiCfg; if (!url || !token) throw new Error('กรุณาบันทึกการเชื่อมต่อ KPI Sheet (URL และ TOKEN) ก่อน');
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ token }, body)) });
+      const j = await r.json(); if (!j.ok) throw new Error(j.error === 'unauthorized' ? 'รหัสลับ (TOKEN) ไม่ถูกต้อง' : (j.error || 'ผิดพลาดจาก KPI Sheet')); return j;
+    },
+    kpiErr(e) { return e && e.message === 'Failed to fetch' ? 'เชื่อมต่อ KPI Sheet ไม่ได้ ตรวจสอบ URL/อินเทอร์เน็ต' : (e && e.message) || 'ผิดพลาด'; },
+    randPin() { const a = new Uint32Array(1); crypto.getRandomValues(a); return String(100000 + (a[0] % 900000)); },
+    get kpiPinEmps() { return this.master.employees.filter(e => e.empId && String(e.empId).trim() && e.active !== false); },
+    async kpiPinStatus() {
+      if (this.kpiBusy) return false; this.kpiBusy = true;
+      try { const j = await this.kpiPost({ action: 'pinstatus' }); this.kpiPinSet = j.set || []; this.kpiNote(true, 'ตรวจสถานะ PIN แล้ว: ตั้งแล้ว ' + this.kpiPinSet.length + ' คน'); return true; }
+      catch (e) { this.kpiNote(false, this.kpiErr(e)); return false; }
+      finally { this.kpiBusy = false; }
+    },
+    async kpiGenPins(emps) {
+      if (this.kpiBusy || !emps.length) return; this.kpiBusy = true;
+      try {
+        await this.kpiPost({ employees: this.kpiPinEmps.concat(this.master.employees.filter(e => e.empId && String(e.empId).trim() && e.active === false)).map(e => ({ empId: String(e.empId).trim(), name: e.name, role: e.role || 'both', active: e.active !== false, startDate: e.startDate || '' })) });
+        const pins = emps.map(e => ({ empId: String(e.empId).trim(), pin: this.randPin() }));
+        const j = await this.kpiPost({ action: 'setpins', pins });
+        const shown = Object.assign({}, this.kpiPins); pins.forEach(p => { shown[p.empId] = p.pin; }); this.kpiPins = shown;
+        this.kpiPinSet = [...new Set(this.kpiPinSet.concat(pins.map(p => p.empId)))];
+        this.kpiNote(true, 'สร้าง PIN ให้ ' + j.done + ' คนแล้ว แสดงในตารางครั้งเดียว (รีเฟรชแล้วหาย) กรุณาจดหรือดาวน์โหลด พนักงานต้องตั้ง PIN ใหม่ตอนเข้าสู่ระบบครั้งแรก');
+      } catch (e) { this.kpiNote(false, this.kpiErr(e)); }
+      finally { this.kpiBusy = false; }
+    },
+    kpiResetPin(e) { this.ask('สร้าง PIN ใหม่ให้ ' + e.name + '? PIN เดิมจะใช้ไม่ได้ และพนักงานต้องตั้ง PIN ใหม่ตอนเข้าสู่ระบบครั้งถัดไป', () => this.kpiGenPins([e])); },
+    async kpiGenMissing() {
+      if (!(await this.kpiPinStatus())) return;
+      const miss = this.kpiPinEmps.filter(e => !this.kpiPinSet.includes(String(e.empId).trim()));
+      if (!miss.length) { this.kpiNote(true, 'พนักงานทุกคนมี PIN แล้ว'); return; }
+      await this.kpiGenPins(miss);
+    },
+    async kpiExportPins() {
+      const rows = [['รหัสพนักงาน', 'ชื่อ', 'PIN เริ่มต้น']].concat(this.kpiPinEmps.filter(e => this.kpiPins[String(e.empId).trim()]).map(e => [String(e.empId).trim(), e.name, this.kpiPins[String(e.empId).trim()]]));
+      await this.saveFile('kpi-pin_' + today() + '.csv', new Blob([this.csvText(rows)], { type: 'text/csv;charset=utf-8' }));
     },
     get isAdmin() { return !!(this.authUser && this.authUser.role === 'admin'); },
     isRentalDoc(d) { return this.fleetOf(d.vehicle) !== 'own'; },
@@ -1914,6 +2046,9 @@ function dispatchApp() {
       });
     },
     ensureMaster() {
+      if (!this.master.kpiItems) this.master.kpiItems = [];
+      if (!this.master.kpiOff) this.master.kpiOff = {};
+      if (!this.master.kpiManual) this.master.kpiManual = {};
       if (!this.master.kpiTargets) this.master.kpiTargets = { trips: 20, drops: 50, tons: 120, done: 100, km: 0, kmPerL: 5, load: 85, chk: 100 };
       if (!this.master.groups) this.master.groups = [];
       if (!this.master.holidays) this.master.holidays = [];
