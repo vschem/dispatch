@@ -18,6 +18,18 @@ function sheet_() {
 }
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 
+// แถวใบงานที่ถูกลบจะเหลือเป็นเครื่องหมายลบ (deleted=TRUE) ไว้ให้เครื่องอื่นรู้ตัว เก่ากว่า TOMB_DAYS วันจึงลบทิ้งจริง
+const TOMB_DAYS = 30;
+function purge_(s) {
+  const n = s.getLastRow(); if (n < 2) return 0;
+  const meta = s.getRange(2, 1, n - 1, 4).getValues(), cutoff = Date.now() - TOMB_DAYS * 86400000;
+  var c = 0;
+  for (var i = meta.length - 1; i >= 0; i--) {
+    if ((meta[i][3] === true || meta[i][3] === 'TRUE') && Number(meta[i][2]) < cutoff) { s.deleteRow(i + 2); c++; }
+  }
+  return c;
+}
+
 function doGet(e) {
   const p = e.parameter || {};
   if (p.token !== TOKEN) return out_({ ok: false, error: 'unauthorized' });
@@ -53,6 +65,7 @@ function doPost(e) {
     const row = [b.key, seq, b.t || Date.now(), del];
     for (var k = 0; k < PARTS; k++) row.push(json.substr(k * CHUNK, CHUNK));
     if (i >= 0) s.getRange(i + 2, 1, 1, row.length).setValues([row]); else s.appendRow(row);
+    if (del) purge_(s);   // ลบแถว "ใบงานที่ถูกลบ" ที่เก่ากว่า 30 วันออกจากชีตจริง ๆ
     return out_({ ok: true, seq: seq });
   } finally { lock.releaseLock(); }
 }

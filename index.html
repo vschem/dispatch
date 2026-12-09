@@ -63,7 +63,7 @@ tailwind.config = { theme: { extend: {
         <button type="submit" class="btn w-full bg-navy-700 text-white hover:bg-navy-800" :disabled="authBusy" x-text="authBusy ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'"></button>
       </form><p class="text-xs text-slate-400 text-center mt-4">กรุณาเข้าสู่ระบบด้วยบัญชีที่ผู้ดูแลกำหนด</p>
       <details class="mt-4 text-xs text-slate-600 border-t border-slate-200 pt-3">
-        <summary class="cursor-pointer font-semibold">ตั้งค่า Google Sheet </summary>
+        <summary class="cursor-pointer font-semibold">ตั้งค่า Google Sheet (ซิงค์ข้อมูลเมื่อใช้นอก claude.ai)</summary>
         <p class="mt-2">วาง URL ของ Web app (ลงท้าย /exec) และรหัสลับ (TOKEN) ที่ตั้งใน Apps Script ทำครั้งเดียวต่อเครื่อง</p>
         <input class="field text-xs mt-2" x-model.trim="sheetUrl" placeholder="https://script.google.com/macros/s/.../exec">
         <input class="field text-xs mt-2" x-model.trim="sheetToken" placeholder="TOKEN">
@@ -90,6 +90,7 @@ tailwind.config = { theme: { extend: {
       <button class="btn bg-navy-700 text-white hover:bg-navy-800" @click="saveDoc()">บันทึกใบงาน</button>
       <button class="btn bg-white border border-navy-700 text-navy-700 hover:bg-navy-50" @click="printDoc()">พิมพ์ / บันทึกเป็น PDF</button><button class="btn bg-white border border-slate-300 text-slate-600 hover:bg-slate-50" @click="printNative()">พิมพ์ตรงจากหน้านี้</button><button class="btn bg-green-600 text-white hover:bg-green-700" @click="shareJob(doc)">แชร์ใบงาน</button><button class="btn bg-green-600 text-white hover:bg-green-700" @click="shareLine(doc)">ส่งทาง LINE</button>
       <button class="btn bg-white border border-slate-300 text-slate-600 hover:bg-slate-50" @click="reset()">เริ่มใบงานใหม่</button>
+      <button x-show="isAdmin && hasData(doc)" class="btn bg-white border border-red-300 text-red-600 hover:bg-red-50" @click="deleteJob(doc)">ลบใบงานนี้ทั้งใบ</button>
     </div>
   </div>
 
@@ -379,6 +380,7 @@ tailwind.config = { theme: { extend: {
             <div class="flex flex-wrap items-center gap-3">
               <button class="btn bg-navy-700 text-white hover:bg-navy-800" @click="startJob(j.d)">เปิดงานของรถคันนี้</button><button class="btn bg-green-600 text-white hover:bg-green-700" @click="shareLine(j.d)">ส่งทาง LINE</button><button class="btn bg-white border border-navy-700 text-navy-700 hover:bg-navy-50" @click="shareJob(j.d)">แชร์ใบงาน</button><button class="btn bg-white border border-navy-700 text-navy-700 hover:bg-navy-50" @click="copyShare(j.d)">คัดลอก</button><button class="btn bg-white border border-slate-300 text-slate-700" @click="printDoc(j.d)">พิมพ์ใบงาน</button>
               <button x-show="authUser && authUser.role === 'admin'" class="text-sm text-slate-600 underline" @click="openJob(j.d)">แก้ไขใบงานแบบเต็ม (แอดมิน)</button>
+              <button x-show="isAdmin" class="text-sm text-red-600 underline" @click="deleteJob(j.d)">ลบใบงานทั้งใบ</button>
             </div>
           </div>
         </div>
@@ -606,7 +608,7 @@ tailwind.config = { theme: { extend: {
                 <td class="px-2 whitespace-nowrap">
                   <span x-show="h.current" class="text-xs text-green-700">กำลังแก้ไข</span>
                   <button x-show="!h.current" class="text-navy-700 text-xs underline mr-2" @click="openDoc(h.d)">เปิด</button>
-                  <button x-show="!h.current" class="text-red-600 text-xs underline" @click="removeHistory(h.d)">ลบ</button>
+                  <button x-show="isAdmin" class="text-red-600 text-xs underline" @click="deleteJob(h.d)">ลบ</button>
                 </td>
               </tr>
             </template>
@@ -707,6 +709,42 @@ tailwind.config = { theme: { extend: {
         </div>
       </template>
     </div>
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4" x-show="master.scorecard">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <div><h3 class="font-semibold text-navy-800" x-text="'KPI Scorecard · ฝ่าย ' + (master.scorecard ? master.scorecard.dept : '') + ' · แผนก ' + (master.scorecard ? master.scorecard.section : '')"></h3><div class="h-0.5 w-12 mt-1" style="background:#f4c425"></div></div>
+        <input type="month" class="field w-44" x-model="exScMonth" aria-label="เดือน">
+      </div>
+      <div class="mt-3"><template x-for="blk in [scRows(exScMonth)]" :key="exScMonth">
+        <div>
+          <div class="flex flex-wrap items-center gap-4 rounded-md p-3 mb-3 text-white" style="background:linear-gradient(135deg,#14408c,#164aa1)">
+            <div><div class="text-xs text-white/70">คะแนนรวมถ่วงน้ำหนัก (ระดับ 1-5)</div><div class="text-3xl font-bold" style="color:#f4c425" x-text="blk.total ? fmt(blk.total.level, 2) : '-'"></div></div>
+            <div><div class="text-xs text-white/70">คิดเป็น</div><div class="text-2xl font-bold" x-text="blk.total ? fmt(blk.total.pct, 1) + '%' : '-'"></div></div>
+            <div class="text-xs text-white/80" x-text="blk.total ? 'คิดจากตัวชี้วัดที่มีผลแล้ว ' + fmt(blk.total.coverage, 0) + '% ของน้ำหนักทั้งหมด (' + fmt(blk.total.weight, 0) + ')' : 'ยังไม่มีผลประเมินในเดือนนี้'"></div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="tbl w-full text-sm border-collapse min-w-[760px]">
+              <thead class="bg-navy-50 text-navy-800"><tr><th>#</th><th>ตัวชี้วัด</th><th>Weight</th><th>Target</th><th>ค่าจริง</th><th>ระดับ</th><th>คะแนนถ่วงน้ำหนัก</th></tr></thead>
+              <tbody>
+                <template x-for="r in blk.rows" :key="r.item.id">
+                  <tr><td class="px-2 text-center" x-text="r.item.no"></td><td class="px-2" style="white-space:pre-line;min-width:16rem" x-text="r.item.name"></td><td class="px-2 text-center" x-text="r.item.weight"></td><td class="px-2 whitespace-nowrap" x-text="r.item.target"></td>
+                    <td class="px-1" style="min-width:9rem"><span x-text="r.v === null ? '-' : fmt(r.v, 2) + ' ' + (r.item.unit || '')"></span><div class="text-[11px] text-slate-500 px-2" x-show="r.item.scoreBy === 'reduction' && r.sv !== null" x-text="'ลดลงจากปีฐาน ' + fmt(r.sv, 2) + '%'"></div></td>
+                    <td class="px-2 text-center"><span x-show="r.level !== null" class="rounded px-2 py-0.5 font-bold" :class="levelCls[r.level]" x-text="r.level"></span><span x-show="r.level === null" class="text-slate-400">-</span></td>
+                    <td class="px-2 text-center font-semibold" x-text="r.pts === null ? '-' : fmt(r.pts, 2)"></td></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-3" x-show="blk.vehicles.length">
+            <div class="font-semibold text-navy-800 text-sm mb-1">อัตราสิ้นเปลืองน้ำมันรายคัน (KM/L) · ผู้รับผิดชอบ: Driver</div>
+            <div class="overflow-x-auto"><table class="tbl w-full text-sm border-collapse min-w-[520px]">
+              <thead class="bg-navy-50 text-navy-800"><tr><th>ทะเบียน</th><th>Target</th><th>ค่าจริง (KM/L)</th><th>ระดับ</th></tr></thead>
+              <tbody><template x-for="v in blk.vehicles" :key="v.row.plate"><tr><td class="px-2 font-semibold" x-text="v.row.plate"></td><td class="px-2" x-text="v.row.target"></td><td class="px-2" x-text="v.v === null ? '-' : fmt(v.v, 2)"></td>
+                <td class="px-2 text-center"><span x-show="v.level !== null" class="rounded px-2 py-0.5 font-bold" :class="levelCls[v.level]" x-text="v.level"></span><span x-show="v.level === null" class="text-slate-400">-</span></td></tr></template></tbody>
+            </table></div>
+          </div>
+        </div>
+      </template></div>
+    </div>
     <p class="text-center text-xs text-slate-400">VS Chem Dispatch App · Executive Dashboard</p>
   </section>
 
@@ -750,6 +788,7 @@ tailwind.config = { theme: { extend: {
               <button x-show="r.d.status === 'done'" class="btn bg-white border border-slate-300 text-slate-700 hover:bg-slate-50" @click="rejectJob(r.d)">ส่งกลับแก้ไข</button>
               <button x-show="r.d.status === 'verified'" class="btn bg-white border border-slate-300 text-slate-700 hover:bg-slate-50" @click="unverifyJob(r.d)">ยกเลิกการตรวจสอบ</button>
               <button class="text-sm text-slate-600 underline px-2" @click="openJob(r.d)">ดูใบงานเต็ม</button>
+              <button class="text-sm text-red-600 underline px-2" @click="deleteJob(r.d)">ลบใบงานทั้งใบ</button>
             </div>
           </div>
         </template>
@@ -898,6 +937,103 @@ tailwind.config = { theme: { extend: {
     </div>
 
     <div class="bg-white rounded-md border border-slate-200 p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+        <h3 class="font-semibold text-navy-800">KPI Scorecard แผนก (ถ่วงน้ำหนัก เกณฑ์ให้คะแนน 5-1)</h3>
+        <div class="flex flex-wrap gap-2">
+          <button class="btn bg-white border border-navy-700 text-navy-700 hover:bg-navy-50" @click="loadScPreset()">โหลดตาราง Transportation (ตั้งต้น)</button>
+          <button x-show="master.scorecard" class="btn bg-white border border-slate-300 text-red-600 hover:bg-slate-50" @click="clearSc()">ลบทั้งหมด</button>
+        </div>
+      </div>
+      <p class="text-xs text-slate-600 mb-2">กำหนดตัวชี้วัดระดับแผนก น้ำหนัก เป้าหมาย และเกณฑ์ 5-1 ระบบแปลงผลจริงเป็นระดับ แล้วคิดคะแนนถ่วงน้ำหนัก ตัวชี้วัดที่ผลมาจากข้อมูลภายนอก (เช่น Perfect Order, ข้อร้องเรียน) กรอกผลรายเดือนเอง ส่วนอัตราประหยัดน้ำมัน KM/L คำนวณจากใบงาน (ระยะทาง ÷ ลิตร ของรถบริษัท) เกณฑ์เขียนได้แบบ <b>&gt;=98%</b>, <b>&gt;7.49</b>, <b>&lt;7.2</b>, <b>1-2</b> หรือตัวเลขเดียว (ทิศทาง "ยิ่งมากยิ่งดี" = ตั้งแต่ค่านั้น, "ยิ่งน้อยยิ่งดี" = ไม่เกินค่านั้น)</p>
+      <p class="text-sm font-semibold mb-2" :class="scOk ? 'text-green-700' : 'text-red-600'" x-show="scMsg" x-text="scMsg"></p>
+      <p x-show="!master.scorecard" class="text-sm text-slate-500">ยังไม่มีตาราง KPI แผนก กด "โหลดตาราง Transportation (ตั้งต้น)" เพื่อเริ่มจากตารางของแผนก แล้วแก้ไขได้</p>
+      <template x-if="master.scorecard">
+        <div class="space-y-4">
+          <div class="grid sm:grid-cols-3 gap-3">
+            <div><label class="lbl">ฝ่าย</label><input class="field" x-model="master.scorecard.dept"></div>
+            <div><label class="lbl">แผนก</label><input class="field" x-model="master.scorecard.section"></div>
+            <div><label class="lbl">ปีฐาน (คอลัมน์ผลปีก่อน)</label><input type="number" class="field" x-model.number="master.scorecard.year"></div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="tbl w-full text-sm border-collapse" style="min-width:1700px">
+              <thead class="bg-navy-50 text-navy-800"><tr><th>ลำดับ</th><th>ตัวชี้วัด (KPIs)</th><th>Weight</th><th x-text="'ผลปี ' + master.scorecard.year"></th><th>Target</th><th>หน่วย</th><th>ทิศทาง</th><th>ตัดเกรดจาก</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>ผู้รับผิดชอบ</th><th>ความถี่</th><th>แหล่งข้อมูล</th><th>กิจกรรม (บรรทัดละข้อ: ข้อความ | ผู้รับผิดชอบ | ความถี่)</th><th></th></tr></thead>
+              <tbody>
+                <template x-for="it in master.scorecard.items" :key="it.id">
+                  <tr>
+                    <td style="min-width:3.5rem"><input type="number" class="field" x-model.number="it.no" aria-label="ลำดับ"></td>
+                    <td style="min-width:18rem"><textarea rows="3" class="field" x-model="it.name" aria-label="ตัวชี้วัด"></textarea></td>
+                    <td style="min-width:4.5rem"><input type="number" step="any" class="field" x-model.number="it.weight" aria-label="Weight"></td>
+                    <td style="min-width:5rem"><input type="number" step="any" class="field" x-model.number="it.baseline" aria-label="ผลปีฐาน"></td>
+                    <td style="min-width:5.5rem"><input class="field" x-model="it.target" aria-label="Target"></td>
+                    <td style="min-width:5rem"><input class="field" x-model="it.unit" aria-label="หน่วย"></td>
+                    <td><select class="field" x-model="it.dir"><option value="higher">ยิ่งมากยิ่งดี</option><option value="lower">ยิ่งน้อยยิ่งดี</option></select></td>
+                    <td><select class="field" x-model="it.scoreBy"><option value="value">ค่าจริง</option><option value="reduction">% ที่ลดลงจากปีฐาน</option></select></td>
+                    <td style="min-width:5.5rem"><input class="field" x-model="it.crit[5]" aria-label="เกณฑ์ 5"></td><td style="min-width:5.5rem"><input class="field" x-model="it.crit[4]" aria-label="เกณฑ์ 4"></td><td style="min-width:5.5rem"><input class="field" x-model="it.crit[3]" aria-label="เกณฑ์ 3"></td><td style="min-width:5.5rem"><input class="field" x-model="it.crit[2]" aria-label="เกณฑ์ 2"></td><td style="min-width:5.5rem"><input class="field" x-model="it.crit[1]" aria-label="เกณฑ์ 1"></td>
+                    <td style="min-width:8rem"><input class="field" x-model="it.owner" aria-label="ผู้รับผิดชอบ"></td>
+                    <td style="min-width:6rem"><input class="field" x-model="it.freq" aria-label="ความถี่"></td>
+                    <td><select class="field" x-model="it.source"><option value="manual">กรอกผลเอง</option><option value="fuelEff">คำนวณ KM/L จากใบงาน</option></select></td>
+                    <td style="min-width:16rem"><textarea rows="3" class="field" x-model="it.actions" aria-label="กิจกรรม"></textarea></td>
+                    <td class="text-center"><button class="text-red-600 text-xs underline" @click="removeScItem(it)">ลบ</button></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div class="flex flex-wrap items-center gap-3"><button class="btn bg-navy-700 text-white hover:bg-navy-800" @click="addScItem()">+ เพิ่มตัวชี้วัด</button>
+            <span class="text-sm font-semibold" :class="scWeightSum === 100 ? 'text-green-700' : 'text-amber-700'" x-text="'น้ำหนักรวม ' + scWeightSum + (scWeightSum === 100 ? ' (ครบ 100)' : ' (ควรรวมได้ 100)')"></span></div>
+
+          <div>
+            <h4 class="font-semibold text-navy-800 text-sm mb-1">เป้าหมายอัตราสิ้นเปลืองน้ำมันรายคัน (KM/L)</h4>
+            <p class="text-xs text-slate-600 mb-2">ทะเบียนใส่เลขท้ายก็ได้ เช่น 1251 ระบบจับคู่กับทะเบียนที่ลงท้ายด้วยเลขนี้</p>
+            <div class="overflow-x-auto"><table class="tbl w-full text-sm border-collapse" style="min-width:900px">
+              <thead class="bg-navy-50 text-navy-800"><tr><th>ทะเบียน</th><th>Target</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th><th>ผู้รับผิดชอบ</th><th></th></tr></thead>
+              <tbody><template x-for="(v, vi) in master.scorecard.vehicles" :key="vi"><tr>
+                <td style="min-width:6rem"><input class="field" x-model="v.plate" aria-label="ทะเบียน"></td><td style="min-width:9rem"><input class="field" x-model="v.target" aria-label="Target"></td>
+                <td style="min-width:5.5rem"><input class="field" x-model="v.crit[5]" aria-label="เกณฑ์ 5"></td><td style="min-width:5.5rem"><input class="field" x-model="v.crit[4]" aria-label="เกณฑ์ 4"></td><td style="min-width:5.5rem"><input class="field" x-model="v.crit[3]" aria-label="เกณฑ์ 3"></td><td style="min-width:5.5rem"><input class="field" x-model="v.crit[2]" aria-label="เกณฑ์ 2"></td><td style="min-width:5.5rem"><input class="field" x-model="v.crit[1]" aria-label="เกณฑ์ 1"></td>
+                <td style="min-width:6rem"><input class="field" x-model="v.owner" aria-label="ผู้รับผิดชอบ"></td><td class="text-center"><button class="text-red-600 text-xs underline" @click="removeScVeh(vi)">ลบ</button></td></tr></template></tbody>
+            </table></div>
+            <button class="btn bg-white border border-navy-700 text-navy-700 hover:bg-navy-50 mt-2" @click="addScVeh()">+ เพิ่มทะเบียน</button>
+          </div>
+
+          <div class="rounded-md border-2 p-3" style="border-color:#f4c425;background:#fff8dc">
+            <h4 class="font-semibold text-navy-800 text-sm mb-1">กรอกผลและดูคะแนนรายเดือน</h4>
+            <div class="mb-3"><label class="lbl">เดือน</label><input type="month" class="field w-48" x-model="scMonth"></div>
+            <template x-for="blk in [scRows(scMonth)]" :key="scMonth">
+        <div>
+          <div class="flex flex-wrap items-center gap-4 rounded-md p-3 mb-3 text-white" style="background:linear-gradient(135deg,#14408c,#164aa1)">
+            <div><div class="text-xs text-white/70">คะแนนรวมถ่วงน้ำหนัก (ระดับ 1-5)</div><div class="text-3xl font-bold" style="color:#f4c425" x-text="blk.total ? fmt(blk.total.level, 2) : '-'"></div></div>
+            <div><div class="text-xs text-white/70">คิดเป็น</div><div class="text-2xl font-bold" x-text="blk.total ? fmt(blk.total.pct, 1) + '%' : '-'"></div></div>
+            <div class="text-xs text-white/80" x-text="blk.total ? 'คิดจากตัวชี้วัดที่มีผลแล้ว ' + fmt(blk.total.coverage, 0) + '% ของน้ำหนักทั้งหมด (' + fmt(blk.total.weight, 0) + ')' : 'ยังไม่มีผลประเมินในเดือนนี้'"></div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="tbl w-full text-sm border-collapse min-w-[760px]">
+              <thead class="bg-navy-50 text-navy-800"><tr><th>#</th><th>ตัวชี้วัด</th><th>Weight</th><th>Target</th><th>ค่าจริง</th><th>ระดับ</th><th>คะแนนถ่วงน้ำหนัก</th></tr></thead>
+              <tbody>
+                <template x-for="r in blk.rows" :key="r.item.id">
+                  <tr><td class="px-2 text-center" x-text="r.item.no"></td><td class="px-2" style="white-space:pre-line;min-width:16rem" x-text="r.item.name"></td><td class="px-2 text-center" x-text="r.item.weight"></td><td class="px-2 whitespace-nowrap" x-text="r.item.target"></td>
+                    <td class="px-1" style="min-width:9rem"><template x-if="r.item.source === 'manual'"><input type="number" step="any" class="field" :value="scManualGet(scMonth, r.item.id)" @input="scManualSet(scMonth, r.item.id, $event.target.valueAsNumber)" :aria-label="'ค่าจริง ' + r.item.no"></template><template x-if="r.item.source !== 'manual'"><span class="px-2" x-text="r.v === null ? 'ไม่มีข้อมูลใบงาน' : fmt(r.v, 2) + ' (คำนวณจากใบงาน)'"></span></template><div class="text-[11px] text-slate-500 px-2" x-show="r.item.scoreBy === 'reduction' && r.sv !== null" x-text="'ลดลงจากปีฐาน ' + fmt(r.sv, 2) + '%'"></div></td>
+                    <td class="px-2 text-center"><span x-show="r.level !== null" class="rounded px-2 py-0.5 font-bold" :class="levelCls[r.level]" x-text="r.level"></span><span x-show="r.level === null" class="text-slate-400">-</span></td>
+                    <td class="px-2 text-center font-semibold" x-text="r.pts === null ? '-' : fmt(r.pts, 2)"></td></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div class="mt-3" x-show="blk.vehicles.length">
+            <div class="font-semibold text-navy-800 text-sm mb-1">อัตราสิ้นเปลืองน้ำมันรายคัน (KM/L) · ผู้รับผิดชอบ: Driver</div>
+            <div class="overflow-x-auto"><table class="tbl w-full text-sm border-collapse min-w-[520px]">
+              <thead class="bg-navy-50 text-navy-800"><tr><th>ทะเบียน</th><th>Target</th><th>ค่าจริง (KM/L)</th><th>ระดับ</th></tr></thead>
+              <tbody><template x-for="v in blk.vehicles" :key="v.row.plate"><tr><td class="px-2 font-semibold" x-text="v.row.plate"></td><td class="px-2" x-text="v.row.target"></td><td class="px-2" x-text="v.v === null ? '-' : fmt(v.v, 2)"></td>
+                <td class="px-2 text-center"><span x-show="v.level !== null" class="rounded px-2 py-0.5 font-bold" :class="levelCls[v.level]" x-text="v.level"></span><span x-show="v.level === null" class="text-slate-400">-</span></td></tr></template></tbody>
+            </table></div>
+          </div>
+        </div>
+      </template>
+          </div>
+        </div>
+      </template>
+    </div>
+
+    <div class="bg-white rounded-md border border-slate-200 p-4">
       <h3 class="font-semibold text-navy-800 mb-1">KPI พนักงาน (ส่งไป KPI App)</h3>
       <p class="text-xs text-slate-600 mb-3">รวมผลงานรายคนจากใบงาน (พนักงานขับรถและผู้ช่วย) ส่งไปยัง Google Sheet ของ KPI App ให้พนักงานล็อกอินดูด้วยรหัสพนักงาน ต้องมีรหัสพนักงานในตารางพนักงานด้านบน</p>
       <div class="grid sm:grid-cols-2 gap-3 mb-3">
@@ -1038,6 +1174,52 @@ tailwind.config = { theme: { extend: {
 // ใส่ค่าตรงนี้ถ้าต้องการให้ทุกเครื่องเชื่อม Google Sheet โดยไม่ต้องกรอกที่หน้าล็อกอิน เช่น { url: 'https://script.google.com/macros/s/.../exec', token: '...' }
 const SHEET_CONFIG = null;
 const LOGO = 'data:image/jpeg;base64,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';
+// ---- KPI Scorecard: เกณฑ์ให้คะแนน 5-1 ----
+function scParse(rule) {
+  const s = String(rule == null ? '' : rule).replace(/≥/g, '>=').replace(/≤/g, '<=').replace(/[%\s,]/g, '').replace(/km\/litre|km\/l/ig, '');
+  let m = s.match(/^(>=|<=|>|<)(-?\d+(?:\.\d+)?)$/); if (m) return { op: m[1], a: Number(m[2]) };
+  m = s.match(/^(-?\d+(?:\.\d+)?)-(-?\d+(?:\.\d+)?)$/); if (m) return { op: 'rng', a: Number(m[1]), b: Number(m[2]) };
+  m = s.match(/^(-?\d+(?:\.\d+)?)$/); if (m) return { op: 'eq', a: Number(m[1]) };
+  return null;
+}
+function scMatch(r, v, dir) {
+  const e = 1e-9;
+  if (r.op === '>=') return v >= r.a - e; if (r.op === '>') return v > r.a + e; if (r.op === '<=') return v <= r.a + e; if (r.op === '<') return v < r.a - e;
+  if (r.op === 'rng') return v >= r.a - e && v <= r.b + e;
+  return dir === 'lower' ? v <= r.a + e : v >= r.a - e;     // ตัวเลขล้วน: ยิ่งมากยิ่งดี = "ตั้งแต่", ยิ่งน้อยยิ่งดี = "ไม่เกิน"
+}
+function scLevel(crit, v, dir) {
+  if (v === null || v === undefined || isNaN(v)) return null;
+  for (let L = 5; L >= 1; L--) { const r = scParse(crit && crit[L]); if (r && scMatch(r, v, dir)) return L; }
+  return 1;
+}
+function scTotal(rows) {
+  const done = rows.filter(r => r.level !== null), sw = done.reduce((s, r) => s + (Number(r.item.weight) || 0), 0), all = rows.reduce((s, r) => s + (Number(r.item.weight) || 0), 0);
+  if (!sw) return null;
+  const lvl = done.reduce((s, r) => s + (Number(r.item.weight) || 0) * r.level, 0) / sw;
+  return { level: lvl, pct: lvl / 5 * 100, coverage: all ? sw / all * 100 : 0, weight: all };
+}
+const SC_PRESET = {
+  dept: 'Site Operation', section: 'Transportation', year: 2025,
+  items: [
+    { id: 's1', no: 1, name: 'Delivery Accuracy : Perfect Order Rate (%)\nอัตราการส่งสินค้าถูกต้อง 100% ( ทั้งชนิด, จำนวน, สภาพสินค้า และเอกสาร )', weight: 20, baseline: 99.96, target: '≥ 98%', unit: '%', dir: 'higher', scoreBy: 'value', crit: { 5: '>=98%', 4: '97%', 3: '96%', 2: '95%', 1: '94%' }, owner: 'Transportation Team', freq: 'ทุกเดือน', source: 'manual', actions: '' },
+    { id: 's2', no: 2, name: 'On-time Delivery Performance : On-time Delivery Rate (%)\nอัตราการจัดส่งผิดพลาด (ส่งของผิดที่, ผิดเวลา)', weight: 10, baseline: 99.95, target: '≥ 95%', unit: '%', dir: 'higher', scoreBy: 'value', crit: { 5: '>=95%', 4: '94%', 3: '93%', 2: '92%', 1: '91%' }, owner: 'Transportation Team', freq: 'ทุกเดือน', source: 'manual', actions: '' },
+    { id: 's3', no: 3, name: 'ต้นทุนการขนส่งต่อหน่วย (Transportation Cost per Unit)', weight: 20, baseline: 1.09, target: '1.04', unit: 'ต่อหน่วย', dir: 'higher', scoreBy: 'reduction', crit: { 5: '>5%', 4: '5%', 3: '4%', 2: '3%', 1: '<3%' }, owner: 'Transportation Team', freq: 'ทุกเดือน', source: 'manual', actions: '' },
+    { id: 's4', no: 4, name: 'Cost & Operational Efficiency & Sustainability & Energy Efficiency\nลดการใช้พลังงานจากการขนส่งลงจากปี 2024 (อัตราการประหยัดน้ำมัน KM/L)', weight: 10, baseline: 7.63, target: '7.87', unit: 'KM/L', dir: 'higher', scoreBy: 'value', crit: { 5: '>=7.87', 4: '>7.49', 3: '7.49', 2: '>=7.2', 1: '<7.2' }, owner: 'Transportation Team', freq: 'ทุกเดือน', source: 'fuelEff',
+      actions: 'ตรวจสภาพรถให้พร้อมใช้งานอย่างสม่ำเสมอ | Driver | ทุกวัน\nไม่มีรถเสียระหว่างจัดส่ง | Driver | ทุกเดือน\nปรับวิธีการขับรถให้เหมาะสม | Driver | ทุกเดือน' },
+    { id: 's5', no: 5, name: 'Complain\nข้อร้องเรียนที่สาเหตุเกิดจากกระบวนการในหน่วยงานทั้งภายในและภายนอก', weight: 20, baseline: 2, target: '≤ 3', unit: 'ครั้ง', dir: 'lower', scoreBy: 'value', crit: { 5: '0', 4: '1-2', 3: '3-4', 2: '5', 1: '>5' }, owner: 'Transportation Team', freq: 'ทุกเดือน', source: 'manual', actions: '' },
+    { id: 's6', no: 6, name: 'Workplace Safety\nอุบัติเหตุจากการทำงาน ( คน, เครื่องจักร, สิ่งของ )', weight: 20, baseline: 0, target: '0', unit: 'ครั้ง', dir: 'lower', scoreBy: 'value', crit: { 5: '0', 4: '1', 3: '2', 2: '3', 1: '4' }, owner: 'Transportation Team', freq: 'ทุกเดือน', source: 'manual', actions: '' }
+  ],
+  vehicles: [
+    { plate: '2853', target: '10.78 Km/Litre', crit: { 5: '>=10.78', 4: '>10.27', 3: '10.27', 2: '>=10', 1: '<10' }, owner: 'Driver' },
+    { plate: '8250', target: '10.78 Km/Litre', crit: { 5: '>=10.78', 4: '>10.27', 3: '10.27', 2: '>=10', 1: '<10' }, owner: 'Driver' },
+    { plate: '8831', target: '10.78 Km/Litre', crit: { 5: '>=10.78', 4: '>10.27', 3: '10.27', 2: '>=10', 1: '<10' }, owner: 'Driver' },
+    { plate: '8342', target: '10.78 Km/Litre', crit: { 5: '>=10.78', 4: '>10.27', 3: '10.27', 2: '>=10', 1: '<10' }, owner: 'Driver' },
+    { plate: '1251', target: '6.34 Km/Litre', crit: { 5: '>=6.34', 4: '>6.04', 3: '6.04', 2: '>=5.9', 1: '<5.9' }, owner: 'Driver' },
+    { plate: '8940', target: '5.58 Km/Litre', crit: { 5: '>=5.58', 4: '>5.32', 3: '5.32', 2: '>=5.2', 1: '<5.2' }, owner: 'Driver' },
+    { plate: '4357', target: '5.26 Km/Litre', crit: { 5: '>=5.26', 4: '>5.01', 3: '5.01', 2: '>=4.9', 1: '<4.9' }, owner: 'Driver' }
+  ]
+};
 function dispatchApp() {
   const KEY = 'vschem-dispatch-v1', MKEY = 'vschem-master-v1', HKEY = 'vschem-history-v1';
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -1084,12 +1266,12 @@ function dispatchApp() {
   return {
     doc: blankDoc(),
     savedMsg: '',
-    dbRef: null, syncState: 'off', syncMsg: 'โหมดในเครื่อง', syncMeta: {}, syncTimer: null, syncBusy: false, syncAgain: false, jobsSeen: false, liveMsg: '', sheetUrl: '', sheetToken: '', liveReady: false, liveTimer: null,
+    dbRef: null, syncState: 'off', syncMsg: 'โหมดในเครื่อง', syncMeta: {}, syncTimer: null, syncBusy: false, syncAgain: false, jobsSeen: false, pendingDel: {}, liveMsg: '', sheetUrl: '', sheetToken: '', liveReady: false, liveTimer: null,
     pasteText: '', importMsg: '', importOk: true,
     dlg: { open: false, msg: '', fn: null },
     tab: 'dispatch', jobId: null, selVehicle: null, justSaved: null, savedErr: false,
     newGroup: '', logo: LOGO,
-    kpiCfg: { url: '', token: '' }, newKpi: { name: '', unit: '', target: null, dir: 'higher', who: 'all', source: 'manual', dec: 0 }, kpiMonth: today().slice(0, 7), kpiPins: {}, kpiPinSet: [], kpiMode: 'closed', kpiRange: '62', kpiMsg: '', kpiOk: true, kpiBusy: false,
+    kpiCfg: { url: '', token: '' }, scMonth: today().slice(0, 7), exScMonth: today().slice(0, 7), scMsg: '', scOk: true, levelCls: { 5: 'bg-green-600 text-white', 4: 'bg-lime-500 text-white', 3: 'bg-yellow-400 text-slate-900', 2: 'bg-orange-500 text-white', 1: 'bg-red-600 text-white' }, newKpi: { name: '', unit: '', target: null, dir: 'higher', who: 'all', source: 'manual', dec: 0 }, kpiMonth: today().slice(0, 7), kpiPins: {}, kpiPinSet: [], kpiMode: 'closed', kpiRange: '62', kpiMsg: '', kpiOk: true, kpiBusy: false,
     dashGroup: 'own', ex: { range: '30', status: 'all', group: 'own' }, heroLabels: ['น้ำหนักที่ขนส่ง', 'ต้นทุนขนส่งรวม', 'อัตราการใช้รถ', 'บรรทุกเฉลี่ยต่อเที่ยว (เทียบ Max load)'],
     dt: { from: today().slice(0, 8) + '01', to: today(), group: '' }, newHoliday: { date: '', name: '' }, holYear: String(new Date().getFullYear()), dtOpen: '',
     get tabs() { return [{ id: 'dispatch', label: 'ใบงาน' }, { id: 'drivers', label: 'รถ / ทะเบียน' }, { id: 'rentals', label: 'รถเช่า' }, { id: 'exec', label: 'Dashboard ผู้บริหาร' }].concat((this.master.groups || []).map(g => ({ id: g.id, label: g.name })), [{ id: 'dashboard', label: 'Dashboard' }, { id: 'admin', label: 'Admin' }]); },
@@ -1183,6 +1365,7 @@ function dispatchApp() {
     },
     async initSync() {
       try { this.syncMeta = JSON.parse(localStorage.getItem('vschem-sync-meta') || '{}') || {}; } catch (e) { this.syncMeta = {}; }
+      try { this.pendingDel = JSON.parse(localStorage.getItem('vschem-sync-del') || '{}') || {}; } catch (e) { this.pendingDel = {}; }
       try { const us = this.localUsers(); let ch = false; for (const u of us) if (!u.hash && u.password) { await this.setPw(u, u.password); ch = true; } if (ch) this.saveUsers(us); } catch (e) {}
       try { this.dbRef = (window.claude && await window.claude.use('db')) || null; } catch (e) { this.dbRef = null; }
       if (!this.dbRef) {
@@ -1209,7 +1392,7 @@ function dispatchApp() {
       const jobs = new Map();
       this.history.forEach(h => jobs.set(h.id, h));
       if (this.hasData(this.doc)) jobs.set(this.doc.id, this.doc);
-      const out = [...jobs.values()].map(d => ({ key: 'jobs/' + d.id, obj: d }));
+      const out = [...jobs.values()].filter(d => !this.pendingDel['jobs/' + d.id]).map(d => ({ key: 'jobs/' + d.id, obj: d }));
       if (this.authUser && this.authUser.role === 'admin') {          // ข้อมูลหลักและบัญชี แก้/ส่งได้เฉพาะ Admin
         out.push({ key: 'master/main', obj: this.master });
         this.localUsers().forEach(u => { if (u.hash) out.push({ key: this.acctKey(u.username), obj: u }); });
@@ -1222,6 +1405,7 @@ function dispatchApp() {
       if (this.syncBusy) { this.syncAgain = true; return; }
       this.syncBusy = true;
       try {
+        await this.flushDeletes();
         for (const it of this.localItems()) {
           const s = this.sigOf(it.obj), m = this.syncMeta[it.key];
           if (m && m.sig === s) continue;
@@ -1235,8 +1419,16 @@ function dispatchApp() {
     },
     async syncDelete(key) {
       delete this.syncMeta[key]; this.saveMeta();
+      this.pendingDel[key] = Date.now(); this.savePendingDel();      // จำไว้ว่าต้องลบในฐานข้อมูล ถ้าลบไม่สำเร็จตอนนี้จะลองใหม่เอง
+      await this.flushDeletes();
+    },
+    savePendingDel() { try { localStorage.setItem('vschem-sync-del', JSON.stringify(this.pendingDel)); } catch (e) {} },
+    async flushDeletes() {
       if (!this.dbRef) return;
-      try { await this.dbRef.doc(key).delete(); } catch (e) { this.syncFail(e); }
+      for (const key of Object.keys(this.pendingDel)) {
+        try { await this.dbRef.doc(key).delete(); delete this.pendingDel[key]; this.savePendingDel(); }
+        catch (e) { this.syncFail(e); return; }
+      }
     },
     saveMeta() { try { localStorage.setItem('vschem-sync-meta', JSON.stringify(this.syncMeta)); } catch (e) { /* ไม่เป็นไร */ } },
     removeJobLocal(id) {
@@ -1252,8 +1444,9 @@ function dispatchApp() {
           const id = ch.doc.id, key = col + '/' + id;
           if (ch.type === 'removed') {
             if (col === 'jobs') this.removeJobLocal(id);                  // ถูกลบที่ฐานข้อมูล ให้ลบในเครื่องนี้ด้วย
-            delete this.syncMeta[key]; return;
+            delete this.syncMeta[key]; delete this.pendingDel[key]; this.savePendingDel(); return;
           }
+          if (this.pendingDel[key]) return;                          // ใบงานที่กำลังรอลบจากฐานข้อมูล ห้ามดึงกลับมา
           seen.add(id);
           const r = ch.doc.data() || {}, m = this.syncMeta[key];
           if (!r.json || (m && Number(r.t) <= m.t)) return;
@@ -1521,11 +1714,21 @@ function dispatchApp() {
       this.normalizeCrew(this.doc);
       this.tab = 'dispatch';
     },
-    removeHistory(d) {
-      this.ask('ลบใบงานเลขที่ ' + (d.docNo || '-') + ' ออกจากประวัติ?', () => {
-        this.history = this.history.filter(h => h.id !== d.id); this.syncDelete('jobs/' + d.id);
+    deleteJob(d) {
+      if (!this.isAdmin) return;
+      const warn = d.status === 'verified' ? ' (ใบงานนี้ตรวจสอบแล้ว)' : '';
+      this.ask('ลบใบงานเลขที่ ' + (d.docNo || '-') + warn + ' ทั้งใบ? จะลบถาวรจากเครื่องนี้ ทุกเครื่อง และฐานข้อมูล กู้คืนไม่ได้', () => {
+        const id = d.id;
+        if (id === this.doc.id) this.doc = this.newDoc();
+        this.history = this.history.filter(h => h.id !== id);
+        if (this.jobId === id) this.jobId = null;
+        if (this.justSaved && this.justSaved.id === id) this.justSaved = null;
+        this.syncDelete('jobs/' + id);
+        this.savedErr = false; this.savedMsg = 'ลบใบงานเลขที่ ' + (d.docNo || '-') + ' แล้ว (หากใช้ KPI App ให้กด "ส่งข้อมูลไป KPI App" อีกครั้ง)';
+        this.msg(true, 'ลบใบงานเลขที่ ' + (d.docNo || '-') + ' ทั้งใบแล้ว');
       });
     },
+    removeHistory(d) { this.deleteJob(d); },
     get allDocs() {
       const others = this.history.filter(h => h.id !== this.doc.id);
       const docs = this.hasData(this.doc) ? others.concat(this.doc) : others, r = this.authUser && this.authUser.role;
@@ -1773,6 +1976,39 @@ function dispatchApp() {
       const km = this.master.kpiManual; km[month] = km[month] || {}; const mm = km[month]; mm[empId] = mm[empId] || {}; const em = mm[empId];
       if (typeof v === 'number' && isFinite(v)) em[itemId] = v; else delete em[itemId];
     },
+    // ---- KPI Scorecard แผนก ----
+    scNote(ok, m) { this.scOk = ok; this.scMsg = m; },
+    loadScPreset() {
+      const go = () => { this.master.scorecard = JSON.parse(JSON.stringify(SC_PRESET)); this.scNote(true, 'โหลดตาราง KPI แผนก ' + SC_PRESET.section + ' แล้ว ตรวจสอบเกณฑ์ให้ตรงกับเอกสารของบริษัท'); };
+      if (this.master.scorecard) this.ask('แทนที่ตาราง KPI แผนกที่มีอยู่ด้วยค่าตั้งต้น (Transportation)?', go); else go();
+    },
+    clearSc() { this.ask('ลบตาราง KPI แผนกและผลที่กรอกไว้ทั้งหมด?', () => { this.master.scorecard = null; this.master.scManual = {}; this.scNote(true, 'ลบแล้ว'); }); },
+    addScItem() { const sc = this.master.scorecard; if (!sc) return; sc.items.push({ id: 's' + Date.now().toString(36), no: sc.items.length + 1, name: '', weight: 0, baseline: null, target: '', unit: '', dir: 'higher', scoreBy: 'value', crit: { 5: '', 4: '', 3: '', 2: '', 1: '' }, owner: '', freq: 'ทุกเดือน', source: 'manual', actions: '' }); },
+    removeScItem(it) { this.ask('ลบตัวชี้วัด "' + String(it.name).split('\n')[0] + '"?', () => { const sc = this.master.scorecard; sc.items = sc.items.filter(x => x.id !== it.id); Object.keys(this.master.scManual).forEach(m => { if (this.master.scManual[m]) delete this.master.scManual[m][it.id]; }); }); },
+    addScVeh() { const sc = this.master.scorecard; if (sc) sc.vehicles.push({ plate: '', target: '', crit: { 5: '', 4: '', 3: '', 2: '', 1: '' }, owner: 'Driver' }); },
+    removeScVeh(i) { this.master.scorecard.vehicles.splice(i, 1); },
+    get scWeightSum() { const sc = this.master.scorecard; return sc ? sc.items.reduce((s, i) => s + (Number(i.weight) || 0), 0) : 0; },
+    scManualGet(month, id) { const v = ((this.master.scManual || {})[month] || {})[id]; return v === undefined || v === null ? '' : v; },
+    scManualSet(month, id, v) { const sm = this.master.scManual; sm[month] = sm[month] || {}; const m = sm[month]; if (typeof v === 'number' && isFinite(v)) m[id] = v; else delete m[id]; },
+    scMonthDocs(month) { return this.allDocs.filter(d => this.hasData(d) && String(d.date || '').startsWith(month) && (this.kpiMode === 'all' || d.status === 'done' || d.status === 'verified')); },
+    scFuel(month) {
+      const veh = {}; let km = 0, L = 0;
+      this.scMonthDocs(month).forEach(d => { if (this.fleetOf(d.vehicle) !== 'own') return; const dist = this.docStats(d).dist, l = Number(d.fuelLiters) || 0; if (!(dist > 0 && l > 0)) return; km += dist; L += l; const k = this.normPlate(d.vehicle), v = veh[k] || (veh[k] = { km: 0, L: 0 }); v.km += dist; v.L += l; });
+      return { fleet: L > 0 ? km / L : null, veh };
+    },
+    scVehActual(row, fuel) { const key = this.normPlate(row.plate); if (!key) return null; let km = 0, L = 0; Object.keys(fuel.veh).forEach(k => { if (k.endsWith(key)) { km += fuel.veh[k].km; L += fuel.veh[k].L; } }); return L > 0 ? km / L : null; },
+    scRows(month) {
+      const sc = this.master.scorecard; if (!sc) return { rows: [], vehicles: [], total: null };
+      const fuel = this.scFuel(month);
+      const rows = sc.items.map(it => {
+        const mv = ((this.master.scManual || {})[month] || {})[it.id], v = it.source === 'fuelEff' ? fuel.fleet : (typeof mv === 'number' ? mv : null), base = Number(it.baseline);
+        const sv = v === null ? null : (it.scoreBy === 'reduction' ? (base > 0 ? (base - v) / base * 100 : null) : v), level = scLevel(it.crit, sv, it.dir);
+        return { item: it, v, sv, level, pts: level === null ? null : (Number(it.weight) || 0) * level / 5 };
+      });
+      const vehicles = sc.vehicles.map(r => { const v = this.scVehActual(r, fuel); return { row: r, v, level: scLevel(r.crit, v, 'higher') }; });
+      return { rows, vehicles, total: scTotal(rows) };
+    },
+    shiftMonth(m, n) { const [y, mo] = m.split('-').map(Number), d = new Date(y, mo - 1 + n, 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); },
     kpiNote(ok, m) { this.kpiOk = ok; this.kpiMsg = m; },
     empByName(name) { const k = normName(name); return k ? this.master.employees.find(e => normName(e.name) === k) : null; },
     get kpiEmpCount() { return this.master.employees.filter(e => e.empId && String(e.empId).trim() && e.active !== false).length; },
@@ -1797,7 +2033,10 @@ function dispatchApp() {
       const items = (this.master.kpiItems || []).map(i => ({ id: i.id, name: i.name, unit: i.unit || '', target: Number(i.target) || 0, dir: i.dir, who: i.who, source: i.source, dec: Number(i.dec) || 0 }));
       const manual = [], km = this.master.kpiManual || {};
       Object.keys(km).forEach(mo => Object.keys(km[mo] || {}).forEach(emp => Object.keys(km[mo][emp] || {}).forEach(id => { const v = km[mo][emp][id]; if (typeof v === 'number' && isFinite(v) && items.some(i => i.id === id)) manual.push({ month: mo, empId: String(emp), itemId: id, value: v }); })));
-      return { employees, daily, from, to: '9999-99-99', skipped: [...skipped], manual, manualMonths: Object.keys(km), config: { targets: this.master.kpiTargets, items, off: this.master.kpiOff || {}, updatedAt: new Date().toISOString() } };
+const sc = [], scMonths = new Set(Object.keys(this.master.scManual || {})), cur = today().slice(0, 7);
+      for (let i = 0; i < 12; i++) scMonths.add(this.shiftMonth(cur, -i));
+      if (this.master.scorecard) [...scMonths].forEach(mo => { const r = this.scRows(mo); r.rows.forEach(x => { if (x.v !== null) sc.push({ month: mo, key: x.item.id, value: Math.round(x.v * 1000) / 1000 }); }); r.vehicles.forEach(x => { if (x.v !== null) sc.push({ month: mo, key: 'v:' + x.row.plate, value: Math.round(x.v * 1000) / 1000 }); }); });
+      return { employees, daily, from, to: '9999-99-99', skipped: [...skipped], manual, manualMonths: Object.keys(km), sc, scMonths: [...scMonths], config: { targets: this.master.kpiTargets, items, off: this.master.kpiOff || {}, scorecard: this.master.scorecard, updatedAt: new Date().toISOString() } };
     },
     async pushKpi() {
       if (this.kpiBusy) return;
@@ -1805,7 +2044,7 @@ function dispatchApp() {
       this.kpiBusy = true; this.kpiNote(true, 'กำลังส่งข้อมูล...');
       try {
         const b = this.kpiBuild();
-        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, employees: b.employees, daily: b.daily, from: b.from, to: b.to, config: b.config, manual: b.manual, manualMonths: b.manualMonths }) });
+        const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ token, employees: b.employees, daily: b.daily, from: b.from, to: b.to, config: b.config, manual: b.manual, manualMonths: b.manualMonths, sc: b.sc, scMonths: b.scMonths }) });
         const j = await r.json(); if (!j.ok) throw new Error(j.error || 'ส่งข้อมูลไม่สำเร็จ');
         this.kpiNote(true, 'ส่งแล้ว: พนักงาน ' + b.employees.length + ' คน, ข้อมูลรายวัน ' + b.daily.length + ' แถว' + (b.manual.length ? ', ผลที่กรอกเอง ' + b.manual.length + ' ค่า' : '') + (b.skipped.length ? ' · ไม่ได้ส่งชื่อที่ไม่พบรหัสพนักงานในตาราง: ' + b.skipped.join(', ') : ''));
       } catch (e) { this.kpiNote(false, 'ส่งไม่สำเร็จ: ' + (e.message === 'Failed to fetch' ? 'เชื่อมต่อไม่ได้ ตรวจสอบ URL/อินเทอร์เน็ต' : e.message)); }
@@ -2046,6 +2285,8 @@ function dispatchApp() {
       });
     },
     ensureMaster() {
+      if (this.master.scorecard === undefined) this.master.scorecard = null;
+      if (!this.master.scManual) this.master.scManual = {};
       if (!this.master.kpiItems) this.master.kpiItems = [];
       if (!this.master.kpiOff) this.master.kpiOff = {};
       if (!this.master.kpiManual) this.master.kpiManual = {};
