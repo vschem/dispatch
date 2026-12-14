@@ -1,7 +1,7 @@
 // VS Chem - ฐานข้อมูลบน Google Sheet (วางทั้งไฟล์นี้ใน Extensions > Apps Script ของชีต)
 // 1) เปลี่ยน TOKEN เป็นรหัสลับของคุณ  2) Deploy > New deployment > Web app
 //    Execute as: Me   Who has access: Anyone   3) คัดลอก URL ที่ลงท้าย /exec ไปใส่ในแอป
-const TOKEN = 'เปลี่ยนเป็นรหัสลับของคุณ';
+const TOKEN = 'vschem2026';
 const SHEET_NAME = 'Data';
 const CHUNK = 45000;   // 1 เซลล์เก็บได้ไม่เกิน 50,000 ตัวอักษร จึงแบ่งเก็บสูงสุด 4 เซลล์ (180,000 ตัวอักษรต่อรายการ)
 const PARTS = 4;
